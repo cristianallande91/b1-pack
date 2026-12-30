@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Offlinekryptering av meddelanden, filer, anteckningar och kontakter. En fil, inga nätverksanrop.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231f6b4a'/><path d='M10 15V12a6 6 0 0 1 12 0v3' fill='none' stroke='%23f7fff9' stroke-width='2.4'/><rect x='8' y='15' width='16' height='11' rx='2.5' fill='%23f7fff9'/></svg>">
+  <title>Krypteringsprogram</title>
+  <style>
+    :root {
+      --bg: #f3efe6;
+      --ink: #1c241c;
+      --muted: #5c675c;
+      --card: #fffdf8;
+      --line: #d9d1c3;
+      --accent: #1f6b4a;
+      --accent-ink: #f7fff9;
+      --warn: #8a3b12;
+      --warn-bg: #f8eadf;
+      --danger: #8d2430;
+      --shadow: 0 10px 30px rgba(40, 36, 24, 0.08);
+      --radius: 18px;
+      --tap: 48px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      min-height: 100dvh;
+      font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+      background:
+        radial-gradient(1200px 500px at 10% -10%, #fff8ea 0%, transparent 55%),
+        var(--bg);
+      color: var(--ink);
+      line-height: 1.45;
+    }
+    button, input, textarea, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    .app {
+      width: min(760px, 100%);
+      margin: 0 auto;
+      padding: 16px 16px calc(28px + env(safe-area-inset-bottom));
+    }
+    header.appbar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    h1 { margin: 0; font-size: 1.55rem; letter-spacing: -0.03em; }
+    .lede { margin: 4px 0 0; color: var(--muted); font-size: 0.95rem; }
+    .badge {
+      flex: none;
+      border: 1px solid #b7d7c6;
+      background: #e7f5ee;
+      color: #145c3c;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      font-weight: 650;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    label { display: block; font-weight: 650; margin: 0 0 6px; }
+    .hint, .status { color: var(--muted); font-size: 0.88rem; margin: 6px 0 0; }
+    .status[data-kind="error"] { color: var(--danger); }
+    .status[data-kind="ok"] { color: var(--accent); }
+    input[type="text"], input[type="password"], input[type="search"], input[type="tel"], input[type="email"], textarea, select {
+      width: 100%;
+      min-height: var(--tap);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+      padding: 10px 12px;
+    }
+    textarea { min-height: 120px; resize: vertical; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .row > * { flex: 1 1 140px; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .btn {
+      min-height: var(--tap);
+      border: 0;
+      border-radius: 12px;
+      padding: 0 14px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 700;
+    }
+    .btn.secondary { background: #efe8db; color: var(--ink); }
+    .btn.danger { background: #f8e6e8; color: var(--danger); }
+    .btn:disabled { opacity: 0.55; cursor: wait; }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin: 4px 0 12px;
+    }
+    .tab {
+      min-height: var(--tap);
+      border: 1px solid var(--line);
+      background: #f7f3ea;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 0.86rem;
+    }
+    .tab[aria-selected="true"] {
+      background: var(--ink);
+      color: #fffdf8;
+      border-color: var(--ink);
+    }
+    .panel[hidden] { display: none; }
+    .list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .item {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 10px 12px;
+      background: #fff;
+    }
+    .item h3 { margin: 0 0 4px; font-size: 1rem; }
+    .item p { margin: 0; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .item .actions { margin-top: 8px; }
+    .notice {
+      background: var(--warn-bg);
+      color: var(--warn);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.9rem;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82rem;
+      overflow-wrap: anywhere;
+    }
+    footer { color: var(--muted); font-size: 0.82rem; margin-top: 8px; }
+    @media (max-width: 520px) {
+      h1 { font-size: 1.35rem; }
+      .tab { font-size: 0.78rem; padding: 0 4px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="appbar">
+      <div>
+        <h1>Krypteringsprogram</h1>
+        <p class="lede">Meddelanden, filer, anteckningar och kontakter. Allt sker i den här filen.</p>
+      </div>
+      <div class="badge" id="netBadge">Offline</div>
+    </header>
+
+    <section class="card" aria-labelledby="keyTitle">
+      <label id="keyTitle" for="passphrase">Lösenfras</label>
+      <input id="passphrase" type="password" autocomplete="off" spellcheck="false" placeholder="Minst 10 tecken">
+      <p class="hint">Lösenfrasen är nyckeln. Den sparas inte. Den som ska läsa ett meddelande eller en fil behöver samma lösenfras. En glömd lösenfras går inte att återställa.</p>
+      <div class="actions">
+        <button class="btn secondary" type="button" id="togglePass">Visa lösenfras</button>
+        <button class="btn secondary" type="button" id="lockBtn">Lås valvet</button>
+        <button class="btn secondary" type="button" id="saveAppBtn">Ladda ner den här filen</button>
+      </div>
+      <p class="status" id="globalStatus" role="status"></p>
+    </section>
+
+    <div class="tabs" role="tablist" aria-label="Delar">
+      <button class="tab" role="tab" id="tab-message" aria-controls="panel-message" aria-selected="true">Meddelande</button>
+      <button class="tab" role="tab" id="tab-file" aria-controls="panel-file" aria-selected="false">Fil</button>
+      <button class="tab" role="tab" id="tab-notes" aria-controls="panel-notes" aria-selected="false">Anteckningar</button>
+      <button class="tab" role="tab" id="tab-contacts" aria-controls="panel-contacts" aria-selected="false">Kontakter</button>
+    </div>
+
+    <section class="panel card" role="tabpanel" id="panel-message" aria-labelledby="tab-message">
+      <label for="plainMessage">Meddelande</label>
+      <textarea id="plainMessage" placeholder="Skriv texten som ska krypteras"></textarea>
+      <div class="actions">
+        <button class="btn" type="button" id="encryptMessageBtn">Kryptera meddelande</button>
+        <button class="btn secondary" type="button" id="copyCipherBtn">Kopiera chiffertext</button>
+      </div>
+      <label for="cipherMessage" style="margin-top:14px">Chiffertext</label>
+      <textarea id="cipherMessage" class="mono" placeholder="KP1.…"></textarea>
+      <div class="actions">
+        <button class="btn" type="button" id="decryptMessageBtn">Dekryptera meddelande</button>
+      </div>
+      <p class="status" id="messageStatus" role="status"></p>
+    </section>
+
+    <section class="panel card" role="tabpanel" id="panel-file" aria-labelledby="tab-file" hidden>
+      <label for="fileInput">Fil att kryptera eller öppna</label>
+      <input id="fileInput" type="file">
+      <p class="hint">Krypterade filer får ändelsen .kp. Högst 12 MB. Originalnamnet ligger inne i det krypterade innehållet.</p>
+      <div class="actions">
+        <button class="btn" type="button" id="encryptFileBtn">Kryptera fil</button>
+        <button class="btn secondary" type="button" id="decryptFileBtn">Dekryptera fil</button>
+      </div>
+      <p class="status" id="fileStatus" role="status"></p>
+    </section>
+
+    <section class="panel card" role="tabpanel" id="panel-notes" aria-labelledby="tab-notes" hidden>
+      <p class="notice">Anteckningar sparas bara i den här webbläsaren, krypterade med lösenfrasen. Exportera en säkerhetskopia om du byter enhet.</p>
+      <label for="noteSearch" style="margin-top:12px">Sök anteckning</label>
+      <input id="noteSearch" type="search" placeholder="Titel eller text">
+      <label for="noteTitle" style="margin-top:12px">Titel</label>
+      <input id="noteTitle" type="text" maxlength="120">
+      <label for="noteBody" style="margin-top:12px">Text</label>
+      <textarea id="noteBody"></textarea>
+      <input type="hidden" id="noteId">
+      <div class="actions">
+        <button class="btn" type="button" id="saveNoteBtn">Spara anteckning</button>
+        <button class="btn secondary" type="button" id="newNoteBtn">Ny anteckning</button>
+        <button class="btn secondary" type="button" id="exportVaultBtn">Exportera valv</button>
+        <button class="btn secondary" type="button" id="importVaultBtn">Importera valv</button>
+        <input id="vaultFile" type="file" accept=".kp,application/octet-stream,text/plain" hidden>
+      </div>
+      <div class="list" id="noteList"></div>
+      <p class="status" id="noteStatus" role="status"></p>
+    </section>
+
+    <section class="panel card" role="tabpanel" id="panel-contacts" aria-labelledby="tab-contacts" hidden>
+      <p class="notice">Kontakter sparas i samma krypterade valv som anteckningarna.</p>
+      <label for="contactSearch" style="margin-top:12px">Sök kontakt</label>
+      <input id="contactSearch" type="search" placeholder="Namn, telefon eller e-post">
+      <label for="contactName" style="margin-top:12px">Namn</label>
+      <input id="contactName" type="text" maxlength="120">
+      <div class="row" style="margin-top:12px">
+        <div>
+          <label for="contactPhone">Telefon</label>
+          <input id="contactPhone" type="tel" maxlength="40">
+        </div>
+        <div>
+          <label for="contactEmail">E-post</label>
+          <input id="contactEmail" type="email" maxlength="120">
+        </div>
+      </div>
+      <label for="contactNote" style="margin-top:12px">Anteckning</label>
+      <textarea id="contactNote"></textarea>
+      <input type="hidden" id="contactId">
+      <div class="actions">
+        <button class="btn" type="button" id="saveContactBtn">Spara kontakt</button>
+        <button class="btn secondary" type="button" id="newContactBtn">Ny kontakt</button>
+      </div>
+      <div class="list" id="contactList"></div>
+      <p class="status" id="contactStatus" role="status"></p>
+    </section>
+
+    <footer>
+      Format KP1. AES-256-GCM med PBKDF2-SHA-256. Äldre KP1-meddelanden kan fortfarande öppnas när appen uppdateras, eftersom version och antal iterationer läses ur själva chiffertexten. Inga nätverksanrop.
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var FORMAT = "KP1";
+      var VERSION = 1;
+      var KDF_PBKDF2_SHA256 = 1;
+      var CIPHER_AES_256_GCM = 1;
+      var DEFAULT_ITERATIONS = 600000;
+      var SALT_LEN = 16;
+      var IV_LEN = 12;
+      var HEADER_LEN = 3 + 1 + 1 + 1 + 4 + SALT_LEN + IV_LEN;
+      var MAX_FILE_BYTES = 12 * 1024 * 1024;
+      var VAULT_KEY = "krypteringsprogram.vault.v1";
+      var LOCK_MS = 5 * 60 * 1000;
+
+      var encoder = new TextEncoder();
+      var decoder = new TextDecoder();
+      var vault = { notes: [], contacts: [] };
+      var vaultOpen = false;
+      var lockTimer = null;
+      var busy = false;
+
+      var els = {
+        passphrase: document.getElementById("passphrase"),
+        togglePass: document.getElementById("togglePass"),
+        lockBtn: document.getElementById("lockBtn"),
+        saveAppBtn: document.getElementById("saveAppBtn"),
+        globalStatus: document.getElementById("globalStatus"),
+        netBadge: document.getElementById("netBadge"),
+        plainMessage: document.getElementById("plainMessage"),
+        cipherMessage: document.getElementById("cipherMessage"),
+        messageStatus: document.getElementById("messageStatus"),
+        fileInput: document.getElementById("fileInput"),
+        fileStatus: document.getElementById("fileStatus"),
+        noteSearch: document.getElementById("noteSearch"),
+        noteTitle: document.getElementById("noteTitle"),
+        noteBody: document.getElementById("noteBody"),
+        noteId: document.getElementById("noteId"),
+        noteList: document.getElementById("noteList"),
+        noteStatus: document.getElementById("noteStatus"),
+        contactSearch: document.getElementById("contactSearch"),
+        contactName: document.getElementById("contactName"),
+        contactPhone: document.getElementById("contactPhone"),
+        contactEmail: document.getElementById("contactEmail"),
+        contactNote: document.getElementById("contactNote"),
+        contactId: document.getElementById("contactId"),
+        contactList: document.getElementById("contactList"),
+        contactStatus: document.getElementById("contactStatus"),
+        vaultFile: document.getElementById("vaultFile")
+      };
+
+      function setStatus(el, text, kind) {
+        el.textContent = text || "";
+        if (kind) el.setAttribute("data-kind", kind);
+        else el.removeAttribute("data-kind");
+      }
+
+      function bytesToBase64Url(bytes) {
+        var binary = "";
+        var chunk = 0x8000;
+        for (var i = 0; i < bytes.length; i += chunk) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+        }
+        return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+      }
+
+      function base64UrlToBytes(text) {
+        var normalized = String(text).replace(/-/g, "+").replace(/_/g, "/");
+        while (normalized.length % 4) normalized += "=";
+        var binary = atob(normalized);
+        var out = new Uint8Array(binary.length);
+        for (var i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+        return out;
+      }
+
+      function concatBytes(parts) {
+        var total = 0;
+        for (var i = 0; i < parts.length; i++) total += parts[i].length;
+        var out = new Uint8Array(total);
+        var offset = 0;
+        for (var j = 0; j < parts.length; j++) {
+          out.set(parts[j], offset);
+          offset += parts[j].length;
+        }
+        return out;
+      }
+
+      function writeHeader(iterations, salt, iv) {
+        var header = new Uint8Array(HEADER_LEN);
+        header[0] = 75; header[1] = 80; header[2] = 49;
+        header[3] = VERSION;
+        header[4] = KDF_PBKDF2_SHA256;
+        header[5] = CIPHER_AES_256_GCM;
+        header[6] = (iterations >>> 24) & 255;
+        header[7] = (iterations >>> 16) & 255;
+        header[8] = (iterations >>> 8) & 255;
+        header[9] = iterations & 255;
+        header.set(salt, 10);
+        header.set(iv, 26);
+        return header;
+      }
+
+      function readHeader(bytes) {
+        if (bytes.length < HEADER_LEN + 16) throw new Error("Chiffertexten är för kort.");
+        if (bytes[0] !== 75 || bytes[1] !== 80 || bytes[2] !== 49) throw new Error("Det här är inte ett KP1-meddelande.");
+        var version = bytes[3];
+        if (version !== 1) throw new Error("Formatversion " + version + " kräver en nyare version av appen.");
+        if (bytes[4] !== KDF_PBKDF2_SHA256 || bytes[5] !== CIPHER_AES_256_GCM) {
+          throw new Error("Chiffertexten använder en metod som den här appen inte kan läsa.");
+        }
+        var iterations = ((bytes[6] << 24) | (bytes[7] << 16) | (bytes[8] << 8) | bytes[9]) >>> 0;
+        if (iterations < 100000 || iterations > 5000000) throw new Error("Ogiltigt antal iterationer.");
+        return {
+          iterations: iterations,
+          salt: bytes.subarray(10, 26),
+          iv: bytes.subarray(26, 38),
+          data: bytes.subarray(38)
+        };
+      }
+
+      function requireCrypto() {
+        if (!window.crypto || !crypto.subtle) {
+          throw new Error("Webbläsaren saknar Web Crypto. Öppna filen i en aktuell webbläsare.");
+        }
+      }
+
+      function passphraseValue() {
+        var value = els.passphrase.value;
+        if (!value) throw new Error("Skriv lösenfrasen först.");
+        if (value.length < 10) throw new Error("Lösenfrasen behöver minst 10 tecken.");
+        return value;
+      }
+
+      async function deriveKey(passphrase, salt, iterations) {
+        var material = await crypto.subtle.importKey("raw", encoder.encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+        return crypto.subtle.deriveKey(
+          { name: "PBKDF2", salt: salt, iterations: iterations, hash: "SHA-256" },
+          material,
+          { name: "AES-GCM", length: 256 },
+          false,
+          ["encrypt", "decrypt"]
+        );
+      }
+
+      async function encryptBytes(plainBytes, passphrase) {
+        requireCrypto();
+        var salt = crypto.getRandomValues(new Uint8Array(SALT_LEN));
+        var iv = crypto.getRandomValues(new Uint8Array(IV_LEN));
+        var key = await deriveKey(passphrase, salt, DEFAULT_ITERATIONS);
+        var cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, key, plainBytes));
+        return concatBytes([writeHeader(DEFAULT_ITERATIONS, salt, iv), cipher]);
+      }
+
+      async function decryptBytes(envelope, passphrase) {
+        requireCrypto();
+        var parsed = readHeader(envelope);
+        var key = await deriveKey(passphrase, parsed.salt, parsed.iterations);
+        try {
+          return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: parsed.iv }, key, parsed.data));
+        } catch (err) {
+          throw new Error("Fel lösenfras eller skadat innehåll.");
+        }
+      }
+
+      function packPayload(payload) {
+        return encoder.encode(JSON.stringify(payload));
+      }
+
+      function unpackPayload(bytes) {
+        var parsed = JSON.parse(decoder.decode(bytes));
+        if (!parsed || parsed.v !== 1 || !parsed.kind) throw new Error("Innehållet har ett okänt format.");
+        return parsed;
+      }
+
+      function encodeEnvelopeText(bytes) {
+        return FORMAT + "." + bytesToBase64Url(bytes);
+      }
+
+      function decodeEnvelopeText(text) {
+        var compact = String(text || "").replace(/\s+/g, "");
+        if (compact.indexOf(FORMAT + ".") === 0) compact = compact.slice(FORMAT.length + 1);
+        if (!compact) throw new Error("Klistra in chiffertexten först.");
+        return base64UrlToBytes(compact);
+      }
+
+      function downloadBytes(bytes, filename) {
+        var blob = new Blob([bytes], { type: "application/octet-stream" });
+        var url = URL.createObjectURL(blob);
+        var link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      }
+
+      function safeFilename(name) {
+        var cleaned = String(name || "fil").replace(/[\\/:*?"<>|]+/g, "_").slice(0, 120);
+        return cleaned || "fil";
+      }
+
+      function touchLock() {
+        if (lockTimer) clearTimeout(lockTimer);
+        lockTimer = setTimeout(function () {
+          if (vaultOpen) lockVault("Valvet låstes efter fem minuters inaktivitet.");
+        }, LOCK_MS);
+      }
+
+      function setBusy(on) {
+        busy = on;
+        var buttons = document.querySelectorAll("button");
+        for (var i = 0; i < buttons.length; i++) {
+          if (buttons[i].classList.contains("tab")) continue;
+          buttons[i].disabled = on;
+        }
+      }
+
+      async function withBusy(statusEl, work) {
+        if (busy) return;
+        setBusy(true);
+        setStatus(statusEl, "Arbetar…");
+        try {
+          await work();
+          touchLock();
+        } catch (err) {
+          setStatus(statusEl, err && err.message ? err.message : "Något gick fel.", "error");
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      function showTab(name) {
+        var tabs = document.querySelectorAll(".tab");
+        for (var i = 0; i < tabs.length; i++) {
+          var selected = tabs[i].id === "tab-" + name;
+          tabs[i].setAttribute("aria-selected", selected ? "true" : "false");
+        }
+        var panels = document.querySelectorAll(".panel");
+        for (var j = 0; j < panels.length; j++) {
+          panels[j].hidden = panels[j].id !== "panel-" + name;
+        }
+      }
+
+      function uid() {
+        var bytes = crypto.getRandomValues(new Uint8Array(8));
+        return bytesToBase64Url(bytes);
+      }
+
+      function renderNotes() {
+        var query = els.noteSearch.value.trim().toLowerCase();
+        els.noteList.textContent = "";
+        var shown = 0;
+        vault.notes.forEach(function (note) {
+          var hay = (note.title + "\n" + note.body).toLowerCase();
+          if (query && hay.indexOf(query) === -1) return;
+          shown += 1;
+          var item = document.createElement("article");
+          item.className = "item";
+          var title = document.createElement("h3");
+          title.textContent = note.title || "Namnlös anteckning";
+          var body = document.createElement("p");
+          body.textContent = note.body || "";
+          var actions = document.createElement("div");
+          actions.className = "actions";
+          var edit = document.createElement("button");
+          edit.type = "button";
+          edit.className = "btn secondary";
+          edit.textContent = "Redigera";
+          edit.addEventListener("click", function () {
+            els.noteId.value = note.id;
+            els.noteTitle.value = note.title;
+            els.noteBody.value = note.body;
+          });
+          var remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "btn danger";
+          remove.textContent = "Ta bort";
+          remove.addEventListener("click", function () {
+            vault.notes = vault.notes.filter(function (itemNote) { return itemNote.id !== note.id; });
+            persistVault().then(function () {
+              renderNotes();
+              setStatus(els.noteStatus, "Anteckningen är borttagen.", "ok");
+            }).catch(function (err) {
+              setStatus(els.noteStatus, err.message, "error");
+            });
+          });
+          actions.appendChild(edit);
+          actions.appendChild(remove);
+          item.appendChild(title);
+          item.appendChild(body);
+          item.appendChild(actions);
+          els.noteList.appendChild(item);
+        });
+        if (!shown) {
+          var empty = document.createElement("p");
+          empty.className = "hint";
+          empty.textContent = vaultOpen ? "Inga anteckningar ännu." : "Lås upp valvet genom att spara eller läsa med lösenfrasen.";
+          els.noteList.appendChild(empty);
+        }
+      }
+
+      function renderContacts() {
+        var query = els.contactSearch.value.trim().toLowerCase();
+        els.contactList.textContent = "";
+        var shown = 0;
+        vault.contacts.forEach(function (contact) {
+          var hay = [contact.name, contact.phone, contact.email, contact.note].join("\n").toLowerCase();
+          if (query && hay.indexOf(query) === -1) return;
+          shown += 1;
+          var item = document.createElement("article");
+          item.className = "item";
+          var title = document.createElement("h3");
+          title.textContent = contact.name || "Namnlös kontakt";
+          var body = document.createElement("p");
+          body.textContent = [contact.phone, contact.email, contact.note].filter(Boolean).join("\n");
+          var actions = document.createElement("div");
+          actions.className = "actions";
+          var edit = document.createElement("button");
+          edit.type = "button";
+          edit.className = "btn secondary";
+          edit.textContent = "Redigera";
+          edit.addEventListener("click", function () {
+            els.contactId.value = contact.id;
+            els.contactName.value = contact.name;
+            els.contactPhone.value = contact.phone;
+            els.contactEmail.value = contact.email;
+            els.contactNote.value = contact.note;
+          });
+          var remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "btn danger";
+          remove.textContent = "Ta bort";
+          remove.addEventListener("click", function () {
+            vault.contacts = vault.contacts.filter(function (itemContact) { return itemContact.id !== contact.id; });
+            persistVault().then(function () {
+              renderContacts();
+              setStatus(els.contactStatus, "Kontakten är borttagen.", "ok");
+            }).catch(function (err) {
+              setStatus(els.contactStatus, err.message, "error");
+            });
+          });
+          actions.appendChild(edit);
+          actions.appendChild(remove);
+          item.appendChild(title);
+          item.appendChild(body);
+          item.appendChild(actions);
+          els.contactList.appendChild(item);
+        });
+        if (!shown) {
+          var empty = document.createElement("p");
+          empty.className = "hint";
+          empty.textContent = vaultOpen ? "Inga kontakter ännu." : "Lås upp valvet genom att spara eller läsa med lösenfrasen.";
+          els.contactList.appendChild(empty);
+        }
+      }
+
+      async function persistVault() {
+        var passphrase = passphraseValue();
+        var payload = packPayload({ v: 1, kind: "vault", notes: vault.notes, contacts: vault.contacts });
+        var envelope = await encryptBytes(payload, passphrase);
+        localStorage.setItem(VAULT_KEY, encodeEnvelopeText(envelope));
+        vaultOpen = true;
+        touchLock();
+      }
+
+      async function openVault() {
+        var stored = localStorage.getItem(VAULT_KEY);
+        if (!stored) {
+          vault = { notes: [], contacts: [] };
+          vaultOpen = true;
+          return;
+        }
+        var passphrase = passphraseValue();
+        var plain = await decryptBytes(decodeEnvelopeText(stored), passphrase);
+        var payload = unpackPayload(plain);
+        if (payload.kind !== "vault") throw new Error("Det sparade valvet har fel typ.");
+        vault = {
+          notes: Array.isArray(payload.notes) ? payload.notes : [],
+          contacts: Array.isArray(payload.contacts) ? payload.contacts : []
+        };
+        vaultOpen = true;
+      }
+
+      function lockVault(message) {
+        vault = { notes: [], contacts: [] };
+        vaultOpen = false;
+        els.noteTitle.value = "";
+        els.noteBody.value = "";
+        els.noteId.value = "";
+        els.contactName.value = "";
+        els.contactPhone.value = "";
+        els.contactEmail.value = "";
+        els.contactNote.value = "";
+        els.contactId.value = "";
+        els.plainMessage.value = "";
+        renderNotes();
+        renderContacts();
+        setStatus(els.globalStatus, message || "Valvet är låst.", "ok");
+      }
+
+      async function ensureVault() {
+        if (vaultOpen) return;
+        await openVault();
+        renderNotes();
+        renderContacts();
+      }
+
+      document.getElementById("encryptMessageBtn").addEventListener("click", function () {
+        withBusy(els.messageStatus, async function () {
+          var text = els.plainMessage.value;
+          if (!text) throw new Error("Skriv ett meddelande först.");
+          var envelope = await encryptBytes(packPayload({ v: 1, kind: "message", text: text }), passphraseValue());
+          els.cipherMessage.value = encodeEnvelopeText(envelope);
+          setStatus(els.messageStatus, "Meddelandet är krypterat. Kopiera chiffertexten och dela den separat från lösenfrasen.", "ok");
+        });
+      });
+
+      document.getElementById("decryptMessageBtn").addEventListener("click", function () {
+        withBusy(els.messageStatus, async function () {
+          var plain = await decryptBytes(decodeEnvelopeText(els.cipherMessage.value), passphraseValue());
+          var payload = unpackPayload(plain);
+          if (payload.kind !== "message" || typeof payload.text !== "string") throw new Error("Chiffertexten är inte ett meddelande.");
+          els.plainMessage.value = payload.text;
+          setStatus(els.messageStatus, "Meddelandet är öppnat.", "ok");
+        });
+      });
+
+      document.getElementById("copyCipherBtn").addEventListener("click", function () {
+        var text = els.cipherMessage.value;
+        if (!text) {
+          setStatus(els.messageStatus, "Det finns ingen chiffertext att kopiera.", "error");
+          return;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            setStatus(els.messageStatus, "Chiffertexten är kopierad.", "ok");
+          }).catch(function () {
+            els.cipherMessage.select();
+            setStatus(els.messageStatus, "Markera och kopiera chiffertexten manuellt.", "error");
+          });
+        } else {
+          els.cipherMessage.select();
+          setStatus(els.messageStatus, "Markera och kopiera chiffertexten manuellt.", "ok");
+        }
+      });
+
+      document.getElementById("encryptFileBtn").addEventListener("click", function () {
+        withBusy(els.fileStatus, async function () {
+          var file = els.fileInput.files && els.fileInput.files[0];
+          if (!file) throw new Error("Välj en fil först.");
+          if (file.size > MAX_FILE_BYTES) throw new Error("Filen är större än 12 MB.");
+          var buffer = new Uint8Array(await file.arrayBuffer());
+          var payload = packPayload({
+            v: 1,
+            kind: "file",
+            name: file.name,
+            mime: file.type || "application/octet-stream",
+            data: bytesToBase64Url(buffer)
+          });
+          var envelope = await encryptBytes(payload, passphraseValue());
+          downloadBytes(envelope, safeFilename(file.name) + ".kp");
+          setStatus(els.fileStatus, "Den krypterade filen är nedladdad.", "ok");
+        });
+      });
+
+      document.getElementById("decryptFileBtn").addEventListener("click", function () {
+        withBusy(els.fileStatus, async function () {
+          var file = els.fileInput.files && els.fileInput.files[0];
+          if (!file) throw new Error("Välj en krypterad fil först.");
+          if (file.size > MAX_FILE_BYTES + 1024) throw new Error("Filen är för stor.");
+          var raw = new Uint8Array(await file.arrayBuffer());
+          var envelope = raw;
+          var asText = decoder.decode(raw).trim();
+          if (asText.indexOf(FORMAT + ".") === 0) envelope = decodeEnvelopeText(asText);
+          var plain = await decryptBytes(envelope, passphraseValue());
+          var payload = unpackPayload(plain);
+          if (payload.kind !== "file" || typeof payload.data !== "string") throw new Error("Filen är inte en krypterad KP1-fil.");
+          var bytes = base64UrlToBytes(payload.data);
+          downloadBytes(bytes, safeFilename(payload.name));
+          setStatus(els.fileStatus, "Filen är dekrypterad och nedladdad.", "ok");
+        });
+      });
+
+      document.getElementById("saveNoteBtn").addEventListener("click", function () {
+        withBusy(els.noteStatus, async function () {
+          await ensureVault();
+          var title = els.noteTitle.value.trim();
+          var body = els.noteBody.value;
+          if (!title && !body.trim()) throw new Error("Skriv en titel eller en text.");
+          var id = els.noteId.value;
+          var now = new Date().toISOString();
+          if (id) {
+            vault.notes = vault.notes.map(function (note) {
+              if (note.id !== id) return note;
+              return { id: id, title: title, body: body, updatedAt: now };
+            });
+          } else {
+            vault.notes.unshift({ id: uid(), title: title, body: body, updatedAt: now });
+          }
+          await persistVault();
+          els.noteId.value = "";
+          els.noteTitle.value = "";
+          els.noteBody.value = "";
+          renderNotes();
+          setStatus(els.noteStatus, "Anteckningen är sparad i valvet.", "ok");
+        });
+      });
+
+      document.getElementById("newNoteBtn").addEventListener("click", function () {
+        els.noteId.value = "";
+        els.noteTitle.value = "";
+        els.noteBody.value = "";
+        setStatus(els.noteStatus, "");
+      });
+
+      document.getElementById("saveContactBtn").addEventListener("click", function () {
+        withBusy(els.contactStatus, async function () {
+          await ensureVault();
+          var name = els.contactName.value.trim();
+          if (!name) throw new Error("Skriv kontaktens namn.");
+          var record = {
+            id: els.contactId.value || uid(),
+            name: name,
+            phone: els.contactPhone.value.trim(),
+            email: els.contactEmail.value.trim(),
+            note: els.contactNote.value
+          };
+          var replaced = false;
+          vault.contacts = vault.contacts.map(function (contact) {
+            if (contact.id !== record.id) return contact;
+            replaced = true;
+            return record;
+          });
+          if (!replaced) vault.contacts.unshift(record);
+          await persistVault();
+          els.contactId.value = "";
+          els.contactName.value = "";
+          els.contactPhone.value = "";
+          els.contactEmail.value = "";
+          els.contactNote.value = "";
+          renderContacts();
+          setStatus(els.contactStatus, "Kontakten är sparad i valvet.", "ok");
+        });
+      });
+
+      document.getElementById("newContactBtn").addEventListener("click", function () {
+        els.contactId.value = "";
+        els.contactName.value = "";
+        els.contactPhone.value = "";
+        els.contactEmail.value = "";
+        els.contactNote.value = "";
+        setStatus(els.contactStatus, "");
+      });
+
+      document.getElementById("exportVaultBtn").addEventListener("click", function () {
+        withBusy(els.noteStatus, async function () {
+          await ensureVault();
+          await persistVault();
+          var stored = localStorage.getItem(VAULT_KEY);
+          downloadBytes(encoder.encode(stored), "krypteringsprogram-valv.kp");
+          setStatus(els.noteStatus, "Det krypterade valvet är nedladdat.", "ok");
+        });
+      });
+
+      document.getElementById("importVaultBtn").addEventListener("click", function () {
+        els.vaultFile.click();
+      });
+
+      els.vaultFile.addEventListener("change", function () {
+        withBusy(els.noteStatus, async function () {
+          var file = els.vaultFile.files && els.vaultFile.files[0];
+          els.vaultFile.value = "";
+          if (!file) throw new Error("Välj en valvfil.");
+          var text = decoder.decode(new Uint8Array(await file.arrayBuffer())).trim();
+          var plain = await decryptBytes(decodeEnvelopeText(text), passphraseValue());
+          var payload = unpackPayload(plain);
+          if (payload.kind !== "vault") throw new Error("Filen är inte ett valv.");
+          vault = {
+            notes: Array.isArray(payload.notes) ? payload.notes : [],
+            contacts: Array.isArray(payload.contacts) ? payload.contacts : []
+          };
+          await persistVault();
+          renderNotes();
+          renderContacts();
+          setStatus(els.noteStatus, "Valvet är importerat.", "ok");
+        });
+      });
+
+      els.togglePass.addEventListener("click", function () {
+        var showing = els.passphrase.type === "text";
+        els.passphrase.type = showing ? "password" : "text";
+        els.togglePass.textContent = showing ? "Visa lösenfras" : "Dölj lösenfras";
+      });
+
+      els.lockBtn.addEventListener("click", function () {
+        lockVault("Valvet är låst.");
+      });
+
+      els.saveAppBtn.addEventListener("click", function () {
+        var clone = document.documentElement.cloneNode(true);
+        clone.querySelectorAll("input").forEach(function (input) {
+          if (input.type === "hidden" || input.type === "file") input.value = "";
+          else if (input.type !== "button") input.value = "";
+          input.removeAttribute("value");
+        });
+        clone.querySelectorAll("textarea").forEach(function (area) {
+          area.value = "";
+          area.textContent = "";
+        });
+        var noteList = clone.querySelector("#noteList");
+        var contactList = clone.querySelector("#contactList");
+        if (noteList) noteList.textContent = "";
+        if (contactList) contactList.textContent = "";
+        clone.querySelectorAll("[role='status']").forEach(function (status) {
+          status.textContent = "";
+          status.removeAttribute("data-kind");
+        });
+        var html = "<!DOCTYPE html>\n" + clone.outerHTML;
+        downloadBytes(encoder.encode(html), "krypteringsprogram.html");
+        setStatus(els.globalStatus, "Appfilen är nedladdad. Den fungerar offline när du öppnar den lokalt.", "ok");
+      });
+
+      els.noteSearch.addEventListener("input", renderNotes);
+      els.contactSearch.addEventListener("input", renderContacts);
+
+      document.querySelectorAll(".tab").forEach(function (tab) {
+        tab.addEventListener("click", function () {
+          showTab(tab.id.replace("tab-", ""));
+          if (tab.id === "tab-notes" || tab.id === "tab-contacts") {
+            withBusy(tab.id === "tab-notes" ? els.noteStatus : els.contactStatus, async function () {
+              if (!localStorage.getItem(VAULT_KEY)) {
+                vaultOpen = true;
+                renderNotes();
+                renderContacts();
+                setStatus(tab.id === "tab-notes" ? els.noteStatus : els.contactStatus, "Valvet är tomt. Spara något för att skapa det.");
+                return;
+              }
+              await ensureVault();
+              setStatus(tab.id === "tab-notes" ? els.noteStatus : els.contactStatus, "Valvet är öppet.", "ok");
+            });
+          }
+        });
+      });
+
+      ["click", "keydown", "input"].forEach(function (eventName) {
+        document.addEventListener(eventName, function () {
+          if (vaultOpen) touchLock();
+        });
+      });
+
+      if (!window.crypto || !crypto.subtle) {
+        setStatus(els.globalStatus, "Webbläsaren saknar Web Crypto. Öppna filen i en aktuell webbläsare.", "error");
+      } else {
+        setStatus(els.globalStatus, "Redo. Inget skickas över nätet.");
+      }
+
+      if (navigator.onLine === false) els.netBadge.textContent = "Offline";
+      renderNotes();
+      renderContacts();
+
+      window.Krypteringsprogram = {
+        encryptText: async function (text, passphrase) {
+          var envelope = await encryptBytes(packPayload({ v: 1, kind: "message", text: text }), passphrase);
+          return encodeEnvelopeText(envelope);
+        },
+        decryptText: async function (cipher, passphrase) {
+          var payload = unpackPayload(await decryptBytes(decodeEnvelopeText(cipher), passphrase));
+          return payload.text;
+        },
+        format: FORMAT,
+        version: VERSION,
+        iterations: DEFAULT_ITERATIONS
+      };
+    })();
+  </script>
+</body>
+</html>
