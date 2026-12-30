@@ -1,0 +1,23 @@
+<resources>
+<string name="app_name">Spårning Radio 2.2</string>
+<string name="intro">Lokalt test • inga koordinater sparas. Ge exakt plats för satelliter och celler. Telefonbehörighet behövs för att skilja abonnemangen åt.</string>
+<string name="phone">Ge telefonbehörighet</string>
+<string name="radio">Uppdatera nät och SIM</string>
+<string name="start">Starta satellittest i 60 sekunder</string>
+<string name="stop">Stoppa satellittest</string>
+<string name="clear">Rensa mätningar</string>
+<string name="sat">Satelliter och position</string>
+<string name="network">Nät och mobilradio</string>
+<string name="advice">Lokala råd</string>
+<string name="export">Granska och spara rapport</string>
+<string name="share">Förklara med extern AI …</string>
+<string name="warning">Valfritt. Nästa steg öppnar Androids delningsmeny. Välj endast en betrodd app. Mottagaren kan spara uppgifterna eller skicka dem till molnet. Kontrollera texten nedan.</string>
+<string name="save">Välj lagringsplats</string>
+<string name="send">Godkänn och välj app</string>
+<string name="preview">Förhandsgranskning</string>
+<string name="idle">Inget test pågår</string>
+<string name="blocked">Exakt plats saknas. Kontrollera platsknappen och systemets platsinställningar.</string>
+<string name="error">Åtgärden kunde inte genomföras.</string>
+<string name="saved">Rapport sparad</string>
+<string name="empty">Gör en mätning först.</string>
+</resources>
